@@ -79,4 +79,12 @@ jobs:
           fi
           git diff --cached --stat | tail -n 1
           git commit -m "Publish reference manual from ${{ github.sha }}"
-          git push
+          # hol-light/tutorial publishes to the same repo and concurrency
+          # groups are per-repository, so a push can be rejected; our
+          # commit only touches references/, so a rebase is safe.
+          for attempt in 1 2 3; do
+            if git push; then exit 0; fi
+            echo "Push rejected, rebasing onto origin (attempt $attempt)"
+            git pull --rebase origin master
+          done
+          exit 1
