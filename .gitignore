@@ -3,3 +3,8 @@
 *.idx
 *.log
 .DS_Store
+
+# Local HOL Light checkout that build.sh reads Help/*.hlp from.  This is a
+# full HOL Light working tree (gigabytes) -- never commit it.
+hol-light/
+ne_text_editor
