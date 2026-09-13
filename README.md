@@ -13,10 +13,26 @@ the generator scripts and `make-pdf/` stay here.
 | Path | What it is |
 | --- | --- |
 | `hlp2html.py` | Turns `Help/*.hlp` into the crosslinked HTML manual. Names beginning with a dot become `DOT_*.html`, since GitHub Pages does not serve dotfiles. |
+| `web/` | The front page's static files, copied verbatim into `HTML/` by `hlp2html.py`. Nothing in here is generated, so edit these directly. |
 | `make-pdf/` | LaTeX sources for the one-file PDF manual. |
-| `hollightref.css` | Stylesheet, copied into `HTML/` by `build.sh`. |
 | `build.sh` | Regenerates both `HTML/` and `reference.pdf`. |
 | `HTML/`, `reference.pdf` | Built output, checked in. These are what get published. |
+
+### The front page
+
+`HTML/index.html` shows the entry list on the left, the entry you picked in the
+middle, and a search box across the top. It is split between `web/`, which is
+copied into `HTML/` untouched, and what `hlp2html.py` generates from the `.hlp`
+files:
+
+| In `HTML/` | Where it comes from |
+| --- | --- |
+| `index.html` | `web/index.html`, verbatim. The page's markup, and nothing else. |
+| `manual.css` | `web/manual.css`, verbatim. Layout of the front page only; the entry pages are styled by `hollightref.css` alone. |
+| `manual.js` | `web/manual.js`, verbatim. The list, the search and the middle pane. |
+| `hollightref.css` | `web/hollightref.css`, verbatim. Shared with every entry page. |
+| `entries.js` | Generated: every entry's name, page, synopsis and `SEE ALSO` names, as `window.HOL_LIGHT_ENTRIES`. |
+| `all.html` | Generated: the plain list of every entry. |
 
 ### How-to
 

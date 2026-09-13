@@ -1,7 +1,7 @@
 name: Publish to hol-light.github.io
 
 # This repository is private and holds both the generator sources
-# (build.sh, hlp2html.py, make-pdf/) and the built documentation
+# (build.sh, hlp2html.py, web/, make-pdf/) and the built documentation
 # (HTML/, reference.pdf).  Only the built documentation is published:
 # this workflow copies HTML/ and reference.pdf into references/ of the
 # public hol-light/hol-light.github.io repository, which serves them at
@@ -20,6 +20,10 @@ on:
     paths:
       - 'HTML/**'
       - 'reference.pdf'
+      # web/ is not published directly, but HTML/ holds a copy of it.  Run on
+      # a change here too, so that the staleness check below complains when
+      # web/ has been edited without rebuilding HTML/.
+      - 'web/**'
 
 # Never let two publishes race for a push to the site repo.
 concurrency:
@@ -39,11 +43,37 @@ jobs:
         run: |
           set -xe
           test -s HTML/index.html
+          test -s HTML/all.html
+          test -s HTML/entries.js
           test -s HTML/hollightref.css
+          test -s HTML/manual.css
+          test -s HTML/manual.js
           test -s reference.pdf
           count=$(find HTML -name '*.html' | wc -l)
           echo "HTML pages: $count"
           test "$count" -gt 500
+
+      # hlp2html.py copies web/ into HTML/ unchanged, so the two must match
+      # byte for byte.  If they do not, HTML/ was built from an older web/ and
+      # publishing it would put a stale index.html or script on the site.
+      - name: Check the built documentation is not stale
+        run: |
+          set -e
+          stale=
+          for source in web/*; do
+            built="HTML/$(basename "$source")"
+            if ! cmp -- "$source" "$built"; then
+              stale="$stale $built"
+            fi
+          done
+          if [ -n "$stale" ]; then
+            echo
+            echo "Stale built output:$stale"
+            echo "web/ has changed since HTML/ was built.  Rebuild with"
+            echo "./build.sh and commit HTML/ (and reference.pdf) as well."
+            exit 1
+          fi
+          echo "HTML/ is in step with web/."
 
       # ssh-key sets up a deploy key with write access to the site repo,
       # so the push below is authenticated.  fetch-depth 0 keeps the push

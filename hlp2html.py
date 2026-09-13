@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Convert HOL Light .hlp files to HTML."""
 
+import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
+
+# The static side of the browsable manual: index.html, its stylesheets and its
+# script, copied verbatim into the output directory.  The generated pages, the
+# entry data and the plain entry list join them there.
+WEB_DIR = Path(__file__).resolve().parent / 'web'
 
 # Maps HOL Light identifier names (as they appear in \DOC and \SEEALSO sections)
 # to URL-safe HTML filenames. Not related to .hlp filenames on disk.
@@ -38,6 +45,20 @@ FILENAME_MAP = {
     "REPEAT": "REPEAT_UPPERCASE",
     "index": "index-function",
 }
+
+# Sections of a .hlp file, in the order they are tried against a line.  No
+# keyword is a prefix of another, so the order does not actually matter.
+SECTION_KEYWORDS = (
+    "DOC", "TYPE", "SYNOPSIS", "KEYWORDS", "LIBRARY", "DESCRIBE", "EXAMPLE",
+    "FAILURE", "USES", "COMMENTS", "SEEALSO", "ENDDOC",
+)
+
+# index.html fetches an entry's page and shows it in its own middle pane, so
+# each page wraps the entry proper in this DIV: that is what index.html lifts
+# out, leaving behind the stylesheet link and the "go back" link.
+ENTRY_DIV_OPEN = "<DIV class=ENTRY>"
+ENTRY_DIV_CLOSE = "</DIV>"
+ENTRY_DIV_SELECTOR = "div.ENTRY"
 
 
 def name_to_html_filename(name):
@@ -146,84 +167,96 @@ def check_braces(text, filename, section_name):
               file=sys.stderr)
 
 
-def convert_hlp_to_html(hlp_content, filename="<unknown>"):
-    """Convert .hlp file content to HTML."""
-    lines = hlp_content.split('\n')
+def parse_sections(hlp_content):
+    """Split .hlp content into a list of (section name, raw text) pairs.
 
-    # Parse sections
+    \\DOC and \\TYPE keep the text that follows them on the same line; the
+    other sections start empty and collect the lines up to the next section.
+    """
     sections = []
     current_section = None
     current_lines = []
 
-    for line in lines:
-        if line.startswith('\\DOC '):
+    for line in hlp_content.split('\n'):
+        keyword = next((k for k in SECTION_KEYWORDS
+                        if line.startswith('\\' + k)), None)
+        if keyword is None:
+            current_lines.append(line)
+            continue
+        if keyword != 'DOC' and current_section:
+            sections.append((current_section, '\n'.join(current_lines)))
+        if keyword == 'DOC':
             current_section = 'DOC'
             current_lines = [line[5:]]
-        elif line.startswith('\\TYPE'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
+        elif keyword == 'TYPE':
             current_section = 'TYPE'
             current_lines = [line[6:] if len(line) > 6 else '']
-        elif line.startswith('\\SYNOPSIS'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'SYNOPSIS'
-            current_lines = []
-        elif line.startswith('\\KEYWORDS'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'KEYWORDS'
-            current_lines = []
-        elif line.startswith('\\LIBRARY'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'LIBRARY'
-            current_lines = []
-        elif line.startswith('\\DESCRIBE'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'DESCRIBE'
-            current_lines = []
-        elif line.startswith('\\EXAMPLE'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'EXAMPLE'
-            current_lines = []
-        elif line.startswith('\\FAILURE'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'FAILURE'
-            current_lines = []
-        elif line.startswith('\\USES'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'USES'
-            current_lines = []
-        elif line.startswith('\\COMMENTS'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'COMMENTS'
-            current_lines = []
-        elif line.startswith('\\SEEALSO'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
-            current_section = 'SEEALSO'
-            current_lines = []
-        elif line.startswith('\\ENDDOC'):
-            if current_section:
-                sections.append((current_section, '\n'.join(current_lines)))
+        elif keyword == 'ENDDOC':
             current_section = None
             current_lines = []
         else:
-            current_lines.append(line)
+            current_section = keyword
+            current_lines = []
 
     if current_section:
         sections.append((current_section, '\n'.join(current_lines)))
+
+    return sections
+
+
+def plain_text(text):
+    """Reduce .hlp markup to one line of plain text, for the search index."""
+    text = text.replace("{{", "\x00LBRACE\x00").replace("}}", "\x00RBRACE\x00")
+    text = re.sub(r'\{\\em\s+([^}]*)\}', r'\1', text)
+    text = re.sub(r'\{([^}]*)\}', r'\1', text, flags=re.DOTALL)
+    text = text.replace("\x00LBRACE\x00", "{").replace("\x00RBRACE\x00", "}")
+    text = text.replace("\\noindent ", "")
+    return ' '.join(text.split())
+
+
+def parse_seealso_names(content):
+    """Extract the identifiers listed in a \\SEEALSO section."""
+    names = []
+    for part in re.split(r'[,\n]', content):
+        name = part.strip().rstrip('.').strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def doc_metadata(hlp_content, base):
+    """Collect what index.html needs to know about one .hlp file.
+
+    ``base`` is the .hlp filename without its extension; the HTML page is
+    named after it, while the displayed name comes from the \\DOC line.
+    """
+    name = base
+    synopsis = ''
+    seealso = []
+    for section_name, content in parse_sections(hlp_content):
+        if section_name == 'DOC' and content.strip():
+            name = content.strip().split('\n')[0].strip()
+        elif section_name == 'SYNOPSIS':
+            synopsis = plain_text(content)
+        elif section_name == 'SEEALSO':
+            seealso = parse_seealso_names(content)
+    return {
+        'name': name,
+        'file': name_to_html_filename(base),
+        'synopsis': synopsis,
+        'seealso': seealso,
+    }
+
+
+def convert_hlp_to_html(hlp_content, filename="<unknown>"):
+    """Convert .hlp file content to HTML."""
+    sections = parse_sections(hlp_content)
 
     # Build HTML output
     out = []
     out.append('<link rel = "stylesheet" href = "hollightref.css">')
     out.append('<A href="index.html">Go back to the list</A><BR><BR>')
+    out.append(ENTRY_DIV_OPEN)
 
     for section_name, content in sections:
         if section_name == 'DOC':
@@ -344,38 +377,117 @@ def convert_hlp_to_html(hlp_content, filename="<unknown>"):
 
     out.append('')
     out.append('</DL>')
+    out.append(ENTRY_DIV_CLOSE)
     return '\n'.join(out) + '\n'
 
 
-def generate_index(help_dir, output_file):
-    """Generate the index.html index file."""
-    import subprocess
-    # Use sort -f for locale-consistent ordering matching the original
-    result = subprocess.run(
-        ['bash', '-c', f'ls -a "{help_dir}" | grep ".hlp$" | sort -f'],
-        capture_output=True, text=True)
-    hlp_files = [f for f in result.stdout.strip().split('\n') if f]
+def collect_entries(help_dir):
+    """Read every .hlp file in help_dir and return its metadata, in index order.
+
+    The order is case-insensitive by filename, and deliberately computed here
+    rather than shelled out to `sort -f`, whose ordering of names differing
+    only in punctuation (ABS versus ABS_CONV) depends on the build machine's
+    locale.
+    """
+    hlp_files = sorted((f for f in os.listdir(help_dir) if f.endswith('.hlp')),
+                       key=lambda f: (f.lower(), f))
 
     entries = []
     for f in hlp_files:
-        if not f.endswith('.hlp'):
-            continue
-        hlp_path = os.path.join(help_dir, f)
-        with open(hlp_path, 'r') as fh:
-            for line in fh:
-                if line.startswith('\\DOC '):
-                    doc_name = line[5:].strip()
-                    base = f[:-4]  # remove .hlp
-                    html_name = name_to_html_filename(base)
-                    display = html_escape(doc_name)
-                    entries.append(f'<li> <a href="{html_name}.html">{display}</a>')
-                    break
+        with open(os.path.join(help_dir, f), 'r') as fh:
+            entries.append(doc_metadata(fh.read(), f[:-4]))
+    return entries
+
+
+def warn_about_dangling_seealso(entries):
+    """Warn about SEE ALSO references that no entry provides a page for."""
+    known = {e['file'] for e in entries}
+    dangling = {}
+    for e in entries:
+        for name in e['seealso']:
+            if name_to_html_filename(name) not in known:
+                dangling.setdefault(name, []).append(e['name'])
+    for name in sorted(dangling):
+        print(f"  WARNING: \\SEEALSO of {', '.join(dangling[name])} "
+              f"names {name}, which has no entry", file=sys.stderr)
+
+
+def write_entries_js(entries, output_file):
+    """Write entries.js, the entry data that web/manual.js searches.
+
+    A .js file rather than JSON so that index.html can pick it up with a
+    <SCRIPT src>, which browsers allow even over a file:// URL.
+    """
+    payload = {
+        # The name-to-filename map, so the page can resolve a SEE ALSO name
+        # to its page the same way this script does.
+        'filemap': FILENAME_MAP,
+        # [displayed name, page basename, synopsis, SEE ALSO names]
+        'entries': [[e['name'], e['file'], e['synopsis'], e['seealso']]
+                    for e in entries],
+    }
+    with open(output_file, 'w') as fh:
+        fh.write('/* Generated by hlp2html.py from the .hlp files.'
+                 '  Do not edit. */\n')
+        fh.write('window.HOL_LIGHT_ENTRIES = ')
+        # ensure_ascii keeps the file plain ASCII, so it needs no charset of
+        # its own to be read the same way everywhere.
+        json.dump(payload, fh, separators=(',', ':'), sort_keys=True)
+        fh.write(';\n')
+
+
+def write_entry_list(entries, output_file):
+    """Write all.html: the plain list of every entry.
+
+    This is what index.html used to be, kept for browsers without JavaScript
+    and for anything crawling the manual.
+    """
+    out = ['<link rel = "stylesheet" href = "hollightref.css">',
+           '<title>All entries - HOL Light reference manual</title>',
+           '<A href="index.html">Go to the searchable manual</A><BR><BR>',
+           '<ul>']
+    out += [f'<li> <a href="{e["file"]}.html">{html_escape(e["name"])}</a>'
+            for e in entries]
+    out += ['</ul>', '']
 
     with open(output_file, 'w') as fh:
-        fh.write('<ul>\n')
-        for entry in entries:
-            fh.write(entry + '\n')
-        fh.write('</ul>\n')
+        fh.write('\n'.join(out))
+
+
+def check_entry_selector():
+    """Warn if web/manual.js has stopped looking for the DIV we write.
+
+    The two only agree by convention, and a mismatch would leave index.html
+    unable to show any entry at all, so say so loudly at build time.
+    """
+    manual_js = WEB_DIR / 'manual.js'
+    if f"'{ENTRY_DIV_SELECTOR}'" not in manual_js.read_text():
+        print(f"  WARNING: {WEB_DIR.name}/{manual_js.name} does not select "
+              f"{ENTRY_DIV_SELECTOR}, so index.html will not be able to show "
+              f"an entry", file=sys.stderr)
+
+
+def copy_web_assets(output_dir):
+    """Copy the static files of the browsable manual into output_dir.
+
+    Everything in web/ is copied verbatim and nothing in there is generated,
+    which is what lets .github/workflows/publish.yml compare the two and
+    refuse to publish built output that these files have moved on from.
+    """
+    for src in sorted(WEB_DIR.iterdir()):
+        if src.is_file() and not src.name.startswith('.'):
+            shutil.copyfile(src, os.path.join(output_dir, src.name))
+            print(f"Copying {src.name}")
+
+
+def build_front_page(help_dir, output_dir):
+    """Build everything the manual needs beyond the individual entry pages."""
+    entries = collect_entries(help_dir)
+    warn_about_dangling_seealso(entries)
+    check_entry_selector()
+    write_entries_js(entries, os.path.join(output_dir, 'entries.js'))
+    write_entry_list(entries, os.path.join(output_dir, 'all.html'))
+    copy_web_assets(output_dir)
 
 
 def main():
@@ -410,7 +522,7 @@ def main():
 
     # Generate index
     print("Making HTML for the index...")
-    generate_index(help_dir, os.path.join(output_dir, 'index.html'))
+    build_front_page(help_dir, output_dir)
 
 
 if __name__ == '__main__':

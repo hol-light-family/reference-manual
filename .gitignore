@@ -2,7 +2,9 @@
 *.dvi
 *.idx
 *.log
+*.swp
 .DS_Store
+__pycache__/
 
 # Local HOL Light checkout that build.sh reads Help/*.hlp from.  This is a
 # full HOL Light working tree (gigabytes) -- never commit it.
