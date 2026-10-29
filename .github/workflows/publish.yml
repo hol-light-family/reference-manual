@@ -48,6 +48,7 @@ jobs:
           test -s HTML/hollightref.css
           test -s HTML/manual.css
           test -s HTML/manual.js
+          test -s HTML/version.js
           test -s reference.pdf
           count=$(find HTML -name '*.html' | wc -l)
           echo "HTML pages: $count"
