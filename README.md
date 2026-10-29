@@ -36,11 +36,9 @@ files:
 
 ### How-to
 
-`build.sh` reads the `.hlp` files from a HOL Light checkout at `hol-light/`,
-which is gitignored, so clone it first:
+`build.sh` clones HOL Light and reads the `.hlp` files from the HOL Light checkout at `hol-light/`:
 
 ```
-git clone --depth 1 https://github.com/jrh13/hol-light.git
 ./build.sh
 ```
 

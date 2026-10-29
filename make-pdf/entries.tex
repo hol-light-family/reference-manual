@@ -595,7 +595,7 @@ that's a bit confusing. In cases where the proofs of the lemmas are trivial
 one-liners like this we might just want to keep the proof basically linear with
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # e(SUBGOL_THEN `n MOD 2 < 2` ASSUME_TAC THENL [ARITH_TAC; ALL_TAC] THEN
+  # e(SUBGOAL_THEN `n MOD 2 < 2` ASSUME_TAC THENL [ARITH_TAC; ALL_TAC] THEN
       ...rest of proof...);;
 \end{verbatim}
 }
@@ -2996,18 +2996,18 @@ Fails if no subterm matching {\small\verb%l%} occurs in the goal.
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # g ‘!a b c. a < b ==> (a - b) / (a - b) * c = c‘;;
+  # g `!a b c. a < b ==> (a - b) / (a - b) * c = c`;;
   val it : goalstack = 1 subgoal (1 total)
 
-  ‘!a b c. a < b ==> (a - b) / (a - b) * c = c‘
+  `!a b c. a < b ==> (a - b) / (a - b) * c = c`
 
   # e(CASE_REWRITE_TAC REAL_DIV_REFL);;
   val it : goalstack = 1 subgoal (1 total)
 
-  ‘!a b c.
+  `!a b c.
     a < b
       ==> (~(a - b = &0) ==> &1 * c = c) /\
-        (a - b = &0 ==> (a - b) / (a - b) * c = c)‘
+        (a - b = &0 ==> (a - b) / (a - b) * c = c)`
 \end{verbatim}
 }
 
@@ -5481,13 +5481,13 @@ Never fails.
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # denominator(Int 22 // Int 7);;
+  # denominator(num 22 // num 7);;
   val it : num = 7
-  # denominator(Int 0);;
+  # denominator(num 0);;
   val it : num = 1
-  # denominator(Int 100);;
+  # denominator(num 100);;
   val it : num = 1
-  # denominator(Int 4 // Int(-2));;
+  # denominator(num 4 // num(-2));;
   val it : num = 1
 \end{verbatim}
 }
@@ -10385,13 +10385,13 @@ rationals).
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # gcd_num (Int 35) (Int(-77));;
+  # gcd_num (num 35) (num(-77));;
   val it : num = 7
 
-  # gcd_num (Int 11) (Int 0);;
+  # gcd_num (num 11) (num 0);;
   val it : num = 11
 
-  # gcd_num (Int 22 // Int 7) (Int 2);;
+  # gcd_num (num 22 // num 7) (num 2);;
   Exception: Failure "big_int_of_ratio".
 \end{verbatim}
 }
@@ -15821,7 +15821,7 @@ rationals).
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # lcm_num (Int 35) (Int(-77));;
+  # lcm_num (num 35) (num(-77));;
   val it : num = 385
 \end{verbatim}
 }
@@ -19120,7 +19120,7 @@ Fails if the number is not a strictly positive integer.
 Here we use a 6-element type:
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # mk_finty (Int 6);;
+  # mk_finty (num 6);;
   val it : hol_type = `:6`
 \end{verbatim}
 }
@@ -19490,7 +19490,7 @@ rational numbers).
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # mk_intconst (Int (-101));;
+  # mk_intconst (num (-101));;
   val it : term = `-- &101`
 
   # type_of it;;
@@ -19650,7 +19650,7 @@ rationals).
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # mk_numeral (Int 10);;
+  # mk_numeral (num 10);;
   val it : term = `10`
 
   # mk_numeral(pow2 64);;
@@ -19791,7 +19791,7 @@ rational numbers).
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # mk_realintconst (Int (-101));;
+  # mk_realintconst (num (-101));;
   val it : term = `-- &101`
 
   # type_of it;;
@@ -21852,7 +21852,7 @@ unlimited-precision numbers provided by the OCaml {\small\verb%Num%} library.
 Not applicable.
 
 \USES
-Exactly the same as {\small\verb%Int 0%}, but may save recreation of a cons cell each time.
+Exactly the same as {\small\verb%num 0%}, but may save recreation of a cons cell each time.
 
 \SEEALSO
 num_1, num_2, num_10.
@@ -21873,7 +21873,7 @@ unlimited-precision numbers provided by the OCaml {\small\verb%Num%} library.
 Not applicable.
 
 \USES
-Exactly the same as {\small\verb%Int 1%}, but may save recreation of a cons cell each time.
+Exactly the same as {\small\verb%num 1%}, but may save recreation of a cons cell each time.
 
 \SEEALSO
 num_0, num_2, num_10.
@@ -21894,7 +21894,7 @@ unlimited-precision numbers provided by the OCaml {\small\verb%Num%} library.
 Not applicable.
 
 \USES
-Exactly the same as {\small\verb%Int 10%}, but may save recreation of a cons cell each time.
+Exactly the same as {\small\verb%num 10%}, but may save recreation of a cons cell each time.
 
 \SEEALSO
 num_0, num_1, num_2.
@@ -21915,7 +21915,7 @@ unlimited-precision numbers provided by the OCaml {\small\verb%Num%} library.
 Not applicable.
 
 \USES
-Exactly the same as {\small\verb%Int 2%}, but may save recreation of a cons cell each time.
+Exactly the same as {\small\verb%num 2%}, but may save recreation of a cons cell each time.
 
 \SEEALSO
 num_0, num_1, num_10.
@@ -23267,13 +23267,13 @@ Never fails.
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # numdom(Int 22 // Int 7);;
+  # numdom(num 22 // num 7);;
   val it : num * num = (22, 7)
-  # numdom(Int 0);;
+  # numdom(num 0);;
   val it : num * num = (0, 1)
-  # numdom(Int 100);;
+  # numdom(num 100);;
   val it : num * num = (100, 1)
-  # numdom(Int 4 // Int(-2));;
+  # numdom(num 4 // num(-2));;
   val it : num * num = (-2, 1)
 \end{verbatim}
 }
@@ -23300,13 +23300,13 @@ Never fails.
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # numerator(Int 22 // Int 7);;
+  # numerator(num 22 // num 7);;
   val it : num = 22
-  # numerator(Int 0);;
+  # numerator(num 0);;
   val it : num = 0
-  # numerator(Int 100);;
+  # numerator(num 100);;
   val it : num = 100
-  # numerator(Int 4 // Int(-2));;
+  # numerator(num 4 // num(-2));;
   val it : num = -2
 \end{verbatim}
 }
@@ -28005,8 +28005,8 @@ forms of integer literal of type {\small\verb%:real%}.
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # REAL_INT_NEG_CONV `-- (-- &3 / &2)`;;
-  val it : thm = |- --(-- &3 / &2) = &3 / &2
+  # REAL_INT_NEG_CONV `-- (-- &3)`;;
+  val it : thm = |- -- -- &3 = &3
 \end{verbatim}
 }
 
@@ -28247,7 +28247,7 @@ inequality.
 
 \DESCRIBE
 When applied to a theorem {\small\verb%A |- s <= t%} where {\small\verb%s%} and {\small\verb%t%} have type {\small\verb%real%}, the
-rule {\small\verb%REAL_LE_IMP%} returns {\small\verb%A |- !x1...xn z. t < z ==> s < z%}, where {\small\verb%z%} is
+rule {\small\verb%REAL_LET_IMP%} returns {\small\verb%A |- !x1...xn z. t < z ==> s < z%}, where {\small\verb%z%} is
 some variable and the {\small\verb%x1,...,xn%} are free variables in {\small\verb%s%} and {\small\verb%t%}.
 
 \FAILURE
@@ -28264,7 +28264,7 @@ for some real number terms {\small\verb%s%} and {\small\verb%t%}.
 
 \USES
 Can make transitivity chaining in goals easier, e.g. by
-{\small\verb%FIRST_ASSUM(MATCH_MP_TAC o REAL_LE_IMP)%}.
+{\small\verb%FIRST_ASSUM(MATCH_MP_TAC o REAL_LET_IMP)%}.
 
 \SEEALSO
 LE_IMP, REAL_ARITH, REAL_LE_IMP.
@@ -34717,7 +34717,7 @@ Never fails.
 \EXAMPLE
 {\par\samepage\setseps\small
 \begin{verbatim}
-  # term_of_rat (Int 3 // Int 2);;
+  # term_of_rat (num 3 // num 2);;
   val it : term = `&3 / &2`
 \end{verbatim}
 }
