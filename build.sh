@@ -2,8 +2,14 @@
 
 set -e
 
-rm -rf hol-light
-git clone https://github.com/jrh13/hol-light.git
+# Build from the HOL Light checkout at hol-light/ if there is one, so that a
+# particular revision (or local edits to Help/) can be built.  Otherwise make
+# a shallow clone of the latest upstream.  Update an existing checkout with
+# `git -C hol-light pull`.
+if [ ! -d hol-light ]; then
+  git clone --depth 1 https://github.com/jrh13/hol-light.git
+fi
+echo "Building from HOL Light $(git -C hol-light rev-parse --short HEAD 2>/dev/null || echo '(not a git checkout)')"
 
 # One date for both the PDF title page and the HTML front page, so the two
 # always agree, plus the HOL Light commit whose Help/ files we read.
@@ -31,6 +37,6 @@ if [[ "$OSTYPE" == "darwin"* ]]; then
 else
   sed -i "s/For .* revision/For ${BUILD_DATE} revision/" title.tex
 fi
-make all
+# The Makefile already runs latex twice for the table of contents.
 make all
 mv reference.pdf ..

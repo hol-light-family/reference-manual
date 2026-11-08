@@ -14,7 +14,7 @@ the generator scripts and `make-pdf/` stay here.
 | --- | --- |
 | `hlp2html.py` | Turns `Help/*.hlp` into the crosslinked HTML manual. Names beginning with a dot become `DOT_*.html`, since GitHub Pages does not serve dotfiles. |
 | `web/` | The front page's static files, copied verbatim into `HTML/` by `hlp2html.py`. Nothing in here is generated, so edit these directly. |
-| `make-pdf/` | LaTeX sources for the one-file PDF manual. |
+| `make-pdf/` | LaTeX sources for the one-file PDF manual. `entries.tex` is generated from the `.hlp` files by `doc-to-tex` and `reference.toc` is a LaTeX by-product, but both are checked in. `OTHER_LIST` and `THEOREM_LIST` are not used by the build; `theorems.tex` is maintained by hand. |
 | `build.sh` | Regenerates both `HTML/` and `reference.pdf`. |
 | `HTML/`, `reference.pdf` | Built output, checked in. These are what get published. |
 
@@ -37,15 +37,24 @@ files:
 
 ### How-to
 
-`build.sh` clones HOL Light and reads the `.hlp` files from the HOL Light checkout at `hol-light/`:
+`build.sh` reads the `.hlp` files from a HOL Light checkout at `hol-light/`,
+which is gitignored. If there is no `hol-light/`, it makes a shallow clone of
+the latest upstream first; if there is one, it builds from it as it is, so you
+can pin a revision or try out local edits to `Help/`. To pick up upstream
+changes, update the checkout before building:
 
 ```
+git -C hol-light pull    # skip if hol-light/ does not exist yet
 ./build.sh
 ```
 
-It needs `python3` and a LaTeX installation. Note that it rewrites the date
-in `make-pdf/title.tex` on every run, so expect that file to show up as
-modified.
+The script prints the HOL Light commit it built from. It needs `git`,
+`python3`, `make`, and a LaTeX installation providing `latex` and `pdflatex`.
+
+A build modifies three tracked files in `make-pdf/`: `title.tex`, whose date
+is rewritten on every run, and `entries.tex` and `reference.toc`, which are
+regenerated. Commit them along with the rest. Note that `make clean` in
+`make-pdf/` deletes the tracked `entries.tex`; the next build recreates it.
 
 Then commit the rebuilt `HTML/` and `reference.pdf` and push to `main`.
 
